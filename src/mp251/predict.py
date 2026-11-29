@@ -18,7 +18,7 @@ import pandas as pd
 from mlflow.tracking import MlflowClient
 
 from mp251.config import load_params, resolve
-from mp251.data import clean, features, load_frame
+from mp251.data import clean_unseen, features, load_frame, unit_ratio
 
 OUTPUT = "predictions/holdout_predictions.csv"
 
@@ -37,18 +37,11 @@ def champion_run_id(params: dict) -> str | None:
 def prepare_holdout(raw: pd.DataFrame, cleaning: dict) -> pd.DataFrame:
     """Apply the training cleaning, but never drop rows and only fix a unit
     problem that is really present in this file."""
-    cleaning = dict(cleaning)
-    group = raw["area"] == cleaning["unit_fix_area"]
-    ratio = (
-        raw.loc[group, "panel_area_m2"].median() / raw.loc[~group, "panel_area_m2"].median()
-    )
+    ratio = unit_ratio(raw, cleaning)
     print(f"Old City / other panel_area median ratio in holdout: {ratio:.2f}")
     if not ratio > cleaning["unit_fix_factor"] / 10:
-        cleaning["unit_fix_factor"] = 1  # holdout already in m2: leave it alone
         print("  -> no unit mix-up in holdout, not rescaling")
-    cleaned = clean(raw, cleaning)
-    assert len(cleaned) == len(raw), "cleaning dropped holdout rows"
-    return cleaned
+    return clean_unseen(raw, cleaning)
 
 
 def main() -> None:

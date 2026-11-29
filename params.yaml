@@ -15,11 +15,20 @@ features:
 
 cleaning:
   # train.csv problems found by src/mp251 (see data_issues notes in README):
+  unit_fix_column: panel_area_m2    # the column recorded in the wrong unit
+  unit_fix_group_column: area       # the column that says which office recorded it
   unit_fix_area: Old City          # panel_area_m2 recorded in cm2 there
   unit_fix_factor: 10000           # divide by this
   sentinel_value: 999              # typed instead of a blank in cloud_cover_pct
   target_typo_threshold: 100       # gap in train.csv: 54.56 -> 183.1
   target_typo_factor: 10          # those targets are 10x too big
+
+monitoring:
+  # Stage 4: drift, per-group error, retraining and the promotion rule.
+  bins: 10                        # PSI bins, as in P13
+  retrain_fraction: 0.7           # first 70% of later.csv joins the training set
+  promotion_max_ratio: 0.95       # promote v2 only if MAE is 5% lower
+  group_column: area              # MAE is reported for each value of this column
 
 training:
   experiment: mp251-rooftop-solar

@@ -19,6 +19,13 @@ def load_frame(path: Path) -> pd.DataFrame:
     return pd.read_csv(path, parse_dates=["date"])
 
 
+def unit_ratio(df: pd.DataFrame, cleaning: dict) -> float:
+    """How much bigger the suspect group's column is than everyone else's."""
+    column = cleaning["unit_fix_column"]
+    is_group = df[cleaning["unit_fix_group_column"]] == cleaning["unit_fix_area"]
+    return float(df.loc[is_group, column].median() / df.loc[~is_group, column].median())
+
+
 def clean(df: pd.DataFrame, cleaning: dict) -> pd.DataFrame:
     """Return a cleaned copy of df."""
     out = df.copy()
@@ -26,9 +33,9 @@ def clean(df: pd.DataFrame, cleaning: dict) -> pd.DataFrame:
     out = out.drop_duplicates()
 
     factor = cleaning["unit_fix_factor"]
-    group = cleaning["unit_fix_area"]
-    is_group = out["area"] == group
-    out.loc[is_group, "panel_area_m2"] = out.loc[is_group, "panel_area_m2"] / factor
+    column = cleaning["unit_fix_column"]
+    is_group = out[cleaning["unit_fix_group_column"]] == cleaning["unit_fix_area"]
+    out.loc[is_group, column] = out.loc[is_group, column] / factor
 
     sentinel = cleaning["sentinel_value"]
     cloud = out["cloud_cover_pct"].replace(sentinel, np.nan)
@@ -41,6 +48,21 @@ def clean(df: pd.DataFrame, cleaning: dict) -> pd.DataFrame:
             "target_typo_factor"
         ]
 
+    return out
+
+
+def clean_unseen(df: pd.DataFrame, cleaning: dict) -> pd.DataFrame:
+    """Clean a file that arrived after go-live.
+
+    Files that arrive later are usually already clean, so the unit fix is only
+    applied when the group really is recorded in the other unit, and rows are
+    never dropped.
+    """
+    cleaning = dict(cleaning)
+    if unit_ratio(df, cleaning) < cleaning["unit_fix_factor"] / 10:
+        cleaning["unit_fix_factor"] = 1
+    out = clean(df, cleaning)
+    assert len(out) == len(df), "cleaning dropped rows from a later file"
     return out
 
 
